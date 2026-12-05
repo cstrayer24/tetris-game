@@ -240,7 +240,8 @@ window.addEventListener("DOMContentLoaded", (ev) => {
     initGame(Game, document.querySelector("#gamecanvas"));
 });
 window.addEventListener("keydown", (ev) => {
-    if (ev.altKey && ev.ctrlKey) {
+    console.log(ev.key.toLowerCase());
+    if (ev.shiftKey && ev.ctrlKey && ev.key.toLowerCase() == "a") {
         ev.preventDefault();
         hiddenAiMenu.style.display = `${hiddenAiMenu.style.display === "none" ? "flex" : "none"}`;
     }
