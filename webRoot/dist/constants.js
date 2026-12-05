@@ -15,3 +15,5 @@ export const colorTextureLUT = {
     pink: `${baseTexturePath}/pink.png`,
     orange: `${baseTexturePath}/orange.png`,
 };
+export const AIADDRESS = "localhost";
+export const AIPORT = 8080;

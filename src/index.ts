@@ -32,14 +32,26 @@ import {
   GRIDW,
   TEXTUREWRAPPERID,
 } from "./constants.js";
+import AI from "./ai.js";
+import { AiInputManager, InputManager, InputMap } from "./input.js";
+
+const gameModes = {
+  GM_PLAYING: 1,
+  GM_TRAIN_AI: 2,
+  GM_PLAY_AI: 4,
+};
+type game_modes_t = (typeof gameModes)[keyof typeof gameModes];
 type timing_t = {
   interval: number;
   lastTime: number;
 };
 type game = {
   isPlaying: boolean;
+  mode: game_modes_t;
   currPiece: Tetriminoe;
   grid: grid;
+  input: InputManager;
+  ai: AI;
   frameRef: number;
   timeoutRef: number;
   gameBoard: HTMLCanvasElement;
@@ -51,10 +63,15 @@ type game = {
   linesCleared: number;
   scoreMultiplier: number;
   nextLineThreshold: number;
+  inputMap: InputMap;
 };
 
 const Game: game = {} as game;
 const controlButton: HTMLButtonElement = document.querySelector("#ctlbtn");
+const hiddenAiMenu: HTMLDivElement = document.querySelector("#hiddenAiMenu");
+const trainAiButton: HTMLButtonElement =
+  document.querySelector("#trainAiButton");
+const playAiButton: HTMLButtonElement = document.querySelector("#playAiButton");
 
 function getRandomBlock(x, y): Tetriminoe {
   const pieces = [
@@ -93,6 +110,7 @@ function initGame(Game: game, canvas: HTMLCanvasElement) {
   Game.ctx = Game.gameBoard.getContext("2d");
   createGridBoard(Game.gameBoard, Game.grid);
   Game.isPlaying = false;
+  Game.mode = gameModes.GM_PLAYING;
   Game.timing = {
     interval: 800,
     lastTime: 0,
@@ -102,22 +120,13 @@ function initGame(Game: game, canvas: HTMLCanvasElement) {
   Game.scoreMultiplier = 1;
   Game.linesCleared = 0;
   Game.nextLineThreshold = 10;
+  Game.ai = new AI();
   init_textures();
 }
 
-function handleInput(
-  Game: game,
-  ev: KeyboardEvent,
-  inputMap: { [key: string]: boolean }
-) {
-  if (Object.keys(inputMap).includes(ev.key) && inputMap[ev.key]) {
-    return;
-  }
-  if (Object.keys(inputMap).includes(ev.key)) {
-    inputMap[ev.key] = true;
-  }
+function handleInput(Game: game, input: string) {
   const { currPiece, grid } = Game;
-  switch (ev.key) {
+  switch (input) {
     case "ArrowRight":
       if (
         !isAtRightBarrier(currPiece, grid) &&
@@ -170,26 +179,35 @@ function handleInput(
 }
 
 function bindEvents(Game: game) {
-  const inputMap = {
-    //user should be able to hold right left or down
-    // ArrowRight: false,
-    // ArrowLeft: false,
-    // ArrowDown: false,
-    ArrowUp: false,
-    " ": false,
-  };
-  window.onkeydown = (ev) => handleInput(Game, ev, inputMap);
-  window.onkeyup = (ev) => {
-    if (Object.keys(inputMap).includes(ev.key)) {
-      inputMap[ev.key] = false;
-    }
-  };
+  switch (Game.mode) {
+    case gameModes.GM_PLAYING:
+      Game.input = new InputManager(
+        (input: string, arg: game) => handleInput(arg, input),
+        Game
+      ).restrict_hold([" ", "ArrowUp"]);
+      break;
+    case gameModes.GM_TRAIN_AI:
+      Game.input = new AiInputManager(
+        (input: string, arg: game) => handleInput(arg, input),
+        Game
+      )
+        .restrict_hold([" ", "ArrowUp"])
+        .start_training(Game.ai, Game.grid);
+      break;
+    case gameModes.GM_PLAY_AI:
+      Game.input = new AiInputManager(
+        (input: string, arg: game) => handleInput(arg, input),
+        Game
+      )
+        .restrict_hold([" ", "ArrowUp"])
+        .start_playing(Game.ai, Game.grid);
+      break;
+  }
   Game.hasEvents = true;
 }
 
 function releaseEvents(Game: game) {
-  window.onkeydown = () => undefined;
-  window.onkeyup = () => undefined;
+  window.onkeydown = () => null;
   Game.hasEvents = false;
 }
 
@@ -223,6 +241,7 @@ function playGame(Game: game) {
     clrscrn(Game.ctx);
     updateGrid(Game.grid, Game.currPiece);
     renderGame(Game);
+    // Game.ai.train(Game.grid);
 
     if (hasPieceBellow(Game.currPiece, Game.grid)) {
       if (Game.timeoutRef === 0) {
@@ -245,6 +264,7 @@ function playGame(Game: game) {
       updateGrid(Game.grid, Game.currPiece);
       return doGameOver(Game);
     }
+    Game.input.update();
   };
   Game.frameRef = requestAnimationFrame(animationLoop);
 }
@@ -308,17 +328,35 @@ function doGameOver(Game: game) {
 window.addEventListener("DOMContentLoaded", (ev) => {
   initGame(Game, document.querySelector("#gamecanvas"));
 });
+window.addEventListener("keydown", (ev) => {
+  if (ev.altKey && ev.ctrlKey) {
+    ev.preventDefault();
+    hiddenAiMenu.style.display = `${
+      hiddenAiMenu.style.display === "none" ? "flex" : "none"
+    }`;
+  }
+});
+trainAiButton.addEventListener("click", (ev) => {
+  Game.mode =
+    Game.mode === gameModes.GM_TRAIN_AI
+      ? gameModes.GM_PLAYING
+      : gameModes.GM_TRAIN_AI;
+});
+
+playAiButton.addEventListener("click", (ev) => {
+  Game.mode =
+    Game.mode === gameModes.GM_PLAY_AI
+      ? gameModes.GM_PLAYING
+      : gameModes.GM_PLAY_AI;
+});
 
 controlButton.addEventListener("click", (ev) => {
   Game.isPlaying = !Game.isPlaying;
   if (Game.isPlaying) {
     playGame(Game);
     controlButton.innerText = "stop";
-    // do this so you can do a hard drop without it pressing the control button again
-    controlButton.blur();
   } else {
     stopGame(Game);
     controlButton.innerText = "start";
-    controlButton.blur();
   }
 });

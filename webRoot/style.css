@@ -27,7 +27,6 @@ canvas#gamecanvas {
 .controlsContainer {
   display: grid;
   grid-auto-flow: row;
-  grid-auto-rows: 2;
 }
 
 .buttonContainer {
@@ -87,4 +86,30 @@ button.controlButton:active {
   padding-bottom: 10px;
   padding-left: 20px;
   padding-right: 20px;
+}
+
+.aiMenuContainer {
+  background-color: black;
+  width: 90%;
+  height: 100%;
+  grid-row-start: 2;
+  grid-row-end: 6;
+  margin-right: 15px;
+  display: none;
+  flex-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20%;
+}
+
+.aiMenuButton {
+  height: 4rem;
+  width: 50%;
+  background-color: #2e302e;
+  color: white;
+  font: bold;
+}
+
+.aiMenuSelected {
+  border-color: antiquewhite;
 }
